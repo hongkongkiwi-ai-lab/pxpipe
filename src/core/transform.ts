@@ -2477,6 +2477,7 @@ async function runHistoryCollapseAndFinalize(
         pageChars: historyGeometry.maxChars,
         imageBudget: tuning.imageBudget,
         wireHeadroom: tuning.wireHeadroom,
+        imageByteBudget: rawImageByteHeadroom(info, o.maxImageBytes),
         packFill: tuning.packFill,
         minFreezeStep: tuning.minFreezeStep,
       },
@@ -2502,8 +2503,8 @@ async function runHistoryCollapseAndFinalize(
       info.imageBudgetSkips = (info.imageBudgetSkips ?? 0) + 1;
       info.historyReason = 'too_many_images';
     } else if (
-      histInfo.collapsedTurns > 0 &&
-      histInfo.collapsedImageBytes > postCollapseByteHeadroom
+      histInfo.reason === 'image_bytes' ||
+      (histInfo.collapsedTurns > 0 && histInfo.collapsedImageBytes > postCollapseByteHeadroom)
     ) {
       bumpPassthrough(info, 'image_budget');
       info.imageByteSkips = (info.imageByteSkips ?? 0) + 1;
@@ -2734,13 +2735,12 @@ export async function transformRequest(
   // here so they're available even if we below_min_chars out below).
   // systemSha8 is set later, after we know the combined image-bound text.
   await recordSessionIdentity(info, firstUserText(req), o.claudeCodeSessionId);
-  const firstUserSha = info.firstUserSha8;
 
   // Canary: slab tags whose content churns within a session bust the image
   // cache every turn — report them regardless of the hardcoded lists.
   if (staticTagContents.size > 0) {
     const churning = observeStaticTagChurn(
-      firstUserSha ?? 'global',
+      info.sessionKey ?? 'global',
       staticTagContents,
     );
     if (churning.length > 0) info.churningStaticTags = churning;
@@ -3126,6 +3126,7 @@ export async function transformRequest(
         pageChars: historyGeometry.maxChars,
         imageBudget: tuning.imageBudget,
         wireHeadroom: tuning.wireHeadroom,
+        imageByteBudget: rawImageByteHeadroom(info, o.maxImageBytes),
         packFill: tuning.packFill,
         minFreezeStep: tuning.minFreezeStep,
       },
@@ -3151,8 +3152,8 @@ export async function transformRequest(
       info.imageBudgetSkips = (info.imageBudgetSkips ?? 0) + 1;
       info.historyReason = 'too_many_images';
     } else if (
-      histInfo.collapsedTurns > 0 &&
-      histInfo.collapsedImageBytes > postCollapseByteHeadroom
+      histInfo.reason === 'image_bytes' ||
+      (histInfo.collapsedTurns > 0 && histInfo.collapsedImageBytes > postCollapseByteHeadroom)
     ) {
       bumpPassthrough(info, 'image_budget');
       info.imageByteSkips = (info.imageByteSkips ?? 0) + 1;
