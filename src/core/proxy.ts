@@ -2207,6 +2207,7 @@ let responseContentType: string | undefined;
             ? { ...effectiveOpts, cacheBreakpoints: false }
             : effectiveOpts;
         const tTransform = Date.now();
+        const clientSessionId = req.headers.get('x-claude-code-session-id');
         let r = isGoogle
           ? await transformGoogleGenerateContent(bodyIn, model!, effectiveOpts)
           : isMessages
@@ -2214,7 +2215,11 @@ let responseContentType: string | undefined;
               ? await transformOpenAIResponses(bridgeBody, effectiveOpts)
               : bridgedChatMessages
                 ? await transformOpenAIChatCompletions(bridgeBody, effectiveOpts)
-                : await transformRequest(bodyIn, { ...effectiveOpts, model: effectiveModel ?? undefined })
+                : await transformRequest(bodyIn, {
+                    ...effectiveOpts, model: effectiveModel ?? undefined,
+                    claudeCodeSessionId: clientSessionId !== null && /^[A-Za-z0-9_-]{8,128}$/.test(clientSessionId)
+                      ? clientSessionId : undefined,
+                  })
             : isOpenAIChat
               ? await transformOpenAIChatCompletions(bodyIn, effectiveOpts)
               : await transformOpenAIResponses(bodyIn, responsesOpts);
@@ -2677,7 +2682,7 @@ let teed: Response;
       // freeze this session was protecting protects nothing: let the next turn
       // re-cut the grid for density instead of preserving dead bytes.
       if (responseLeftNoCache(upstreamRes.status, errorBody)) {
-        markCacheDead(info?.firstUserSha8);
+        markCacheDead(info?.sessionKey ?? info?.firstUserSha8);
       } else if (upstreamRes.ok && usage) {
         // Feed the provider's own cache accounting back into the session store. A
         // read proves the prefix was live; a create proves one was just written.
@@ -2687,7 +2692,7 @@ let teed: Response;
         // streams (where `usage` is undefined) do not overwrite `lastCacheAlive`
         // with `false` and force an unnecessary cold repack on the next turn.
         noteCacheOutcome(
-          info?.firstUserSha8,
+          info?.sessionKey ?? info?.firstUserSha8,
           usage.cache_read_input_tokens,
           usage.cache_creation_input_tokens,
         );
